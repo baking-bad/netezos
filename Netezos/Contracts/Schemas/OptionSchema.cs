@@ -122,29 +122,14 @@ namespace Netezos.Contracts
             return value;
         }
 
-        internal override IMicheline Normalize(IMicheline value)
+        internal override SortKey GetSortKey(IMicheline value)
         {
             return value switch
             {
-                MichelinePrim { Prim: PrimType.None } => value,
-                MichelinePrim { Prim: PrimType.Some, Args.Count: 1 } some => new MichelinePrim
-                {
-                    Prim = PrimType.Some,
-                    Args = [Some.Normalize(some.Args[0])]
-                },
+                MichelinePrim { Prim: PrimType.None } => SortKey.None,
+                MichelinePrim { Prim: PrimType.Some, Args.Count: 1 } some => SortKey.Some(Some.GetSortKey(some.Args[0])),
                 _ => throw FormatException(value)
             };
-        }
-
-        internal override int Compare(IMicheline x, IMicheline y)
-        {
-            var xPrim = (MichelinePrim)x;
-            var yPrim = (MichelinePrim)y;
-
-            if (xPrim.Prim != yPrim.Prim)
-                return xPrim.Prim == PrimType.None ? -1 : 1;
-
-            return xPrim.Prim == PrimType.None ? 0 : Some.Compare(xPrim.Args![0], yPrim.Args![0]);
         }
     }
 }

@@ -165,48 +165,53 @@ namespace Netezos.Contracts
             throw new NotImplementedException();
         }
 
-        internal virtual IMicheline Normalize(IMicheline value)
+        /// <summary>
+        /// Returns the key by which the node orders values of this type in sets and maps.
+        /// </summary>
+        internal virtual SortKey GetSortKey(IMicheline value)
         {
             throw new InvalidOperationException($"Values of type {Prim} are not comparable");
         }
 
-        internal virtual int Compare(IMicheline x, IMicheline y)
+        private protected T Expect<T>(IMicheline value) where T : IMicheline
         {
-            throw new InvalidOperationException($"Values of type {Prim} are not comparable");
+            return value is T res ? res : throw FormatException(value);
         }
 
-        protected IMicheline Expect<T>(IMicheline value) where T : IMicheline
+        /// <summary>
+        /// Sorts <paramref name="items"/> in place by their <paramref name="keys"/> the way the node orders them.
+        /// Throws <see cref="FormatException"/> if a key is invalid or occurs more than once.
+        /// </summary>
+        private protected MichelineArray Sort(MichelineArray items, IReadOnlyList<IMicheline> keys, Schema keySchema)
         {
-            return value is T ? value : throw FormatException(value);
-        }
+            if (keys.Count != items.Count)
+                throw new ArgumentException("Keys and items must have the same length", nameof(keys));
 
-        protected static int CompareInts(IMicheline x, IMicheline y)
-        {
-            return ((MichelineInt)x).Value.CompareTo(((MichelineInt)y).Value);
-        }
-
-        protected static int CompareBytes(IMicheline x, IMicheline y)
-        {
-            return ((MichelineBytes)x).Value.AsSpan().SequenceCompareTo(((MichelineBytes)y).Value);
-        }
-
-        protected MichelineArray Sort(MichelineArray items, Schema keySchema, Func<IMicheline, IMicheline> key)
-        {
-            var keys = items.Select(x => keySchema.Normalize(key(x))).ToArray();
-            var order = Enumerable.Range(0, items.Count)
-                .OrderBy(i => keys[i], Comparer<IMicheline>.Create(keySchema.Compare))
-                .ToArray();
-
-            var sorted = new MichelineArray(items.Count);
-            for (int i = 0; i < order.Length; i++)
+            var entries = new (SortKey Order, IMicheline Key, IMicheline Item)[items.Count];
+            for (int i = 0; i < entries.Length; i++)
             {
-                if (i > 0 && keySchema.Compare(keys[order[i - 1]], keys[order[i]]) == 0)
-                    throw MapFailedException($"duplicate key {keySchema.Humanize(key(items[order[i]]))}");
-
-                sorted.Add(items[order[i]]);
+                try
+                {
+                    entries[i] = (keySchema.GetSortKey(keys[i]), keys[i], items[i]);
+                }
+                catch (Exception ex) when (ex is not (System.FormatException or InvalidOperationException))
+                {
+                    // malformed input surfaces from the decoders as all sorts of exceptions
+                    throw MapFailedException($"invalid key {keySchema.Humanize(keys[i])}: {ex.Message}");
+                }
             }
 
-            return sorted;
+            Array.Sort(entries, static (x, y) => x.Order.CompareTo(y.Order));
+
+            for (int i = 0; i < entries.Length; i++)
+            {
+                if (i > 0 && entries[i - 1].Order.CompareTo(entries[i].Order) == 0)
+                    throw MapFailedException($"duplicate key {keySchema.Humanize(entries[i].Key)}");
+
+                items[i] = entries[i].Item;
+            }
+
+            return items;
         }
 
         protected virtual List<IMicheline>? GetArgs()

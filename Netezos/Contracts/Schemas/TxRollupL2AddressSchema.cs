@@ -50,14 +50,9 @@ namespace Netezos.Contracts
             return value;
         }
 
-        internal override IMicheline Normalize(IMicheline value)
+        internal override SortKey GetSortKey(IMicheline value)
         {
-            return Expect<MichelineBytes>(Optimize(value));
-        }
-
-        internal override int Compare(IMicheline x, IMicheline y)
-        {
-            return CompareBytes(x, y);
+            return SortKey.Bytes(Expect<MichelineBytes>(Optimize(value)).Value);
         }
     }
 }

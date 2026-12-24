@@ -250,14 +250,9 @@ namespace Netezos.Contracts
             return day + (153 * m + 2) / 5 + 365L * y + y / 4 - y / 100 + y / 400 - 32_045 - 2_440_588;
         }
 
-        internal override IMicheline Normalize(IMicheline value)
+        internal override SortKey GetSortKey(IMicheline value)
         {
-            return Expect<MichelineInt>(Optimize(value));
-        }
-
-        internal override int Compare(IMicheline x, IMicheline y)
-        {
-            return CompareInts(x, y);
+            return SortKey.Int(Expect<MichelineInt>(Optimize(value)).Value);
         }
     }
 }

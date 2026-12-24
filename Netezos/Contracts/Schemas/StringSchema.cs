@@ -30,14 +30,9 @@ namespace Netezos.Contracts
             };
         }
 
-        internal override IMicheline Normalize(IMicheline value)
+        internal override SortKey GetSortKey(IMicheline value)
         {
-            return Expect<MichelineString>(value);
-        }
-
-        internal override int Compare(IMicheline x, IMicheline y)
-        {
-            return string.CompareOrdinal(((MichelineString)x).Value, ((MichelineString)y).Value);
+            return SortKey.String(Expect<MichelineString>(value).Value);
         }
     }
 }

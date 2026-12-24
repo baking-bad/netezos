@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using Netezos.Encoding;
+using Org.BouncyCastle.Asn1.Sec;
 
 namespace Netezos.Contracts
 {
@@ -93,14 +94,25 @@ namespace Netezos.Contracts
             return value;
         }
 
-        internal override IMicheline Normalize(IMicheline value)
+        internal override SortKey GetSortKey(IMicheline value)
         {
-            return Expect<MichelineBytes>(Optimize(value));
-        }
+            var bytes = Expect<MichelineBytes>(Optimize(value)).Value;
 
-        internal override int Compare(IMicheline x, IMicheline y)
-        {
-            return CompareBytes(x, y);
+            // the node compares P256 keys by their raw coordinates rather than by the compressed form
+            if (bytes is [2, ..])
+            {
+                try
+                {
+                    var point = SecNamedCurves.GetByName("secp256r1").Curve.DecodePoint(bytes[1..]).Normalize();
+                    return SortKey.Bytes([2, .. point.XCoord.GetEncoded(), .. point.YCoord.GetEncoded()]);
+                }
+                catch (Exception ex) when (ex is not System.FormatException)
+                {
+                    throw FormatException(value);
+                }
+            }
+
+            return SortKey.Bytes(bytes);
         }
     }
 }

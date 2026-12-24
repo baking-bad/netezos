@@ -42,16 +42,11 @@ namespace Netezos.Contracts
             };
         }
 
-        internal override IMicheline Normalize(IMicheline value)
+        internal override SortKey GetSortKey(IMicheline value)
         {
-            return value is MichelinePrim { Prim: PrimType.True or PrimType.False }
-                ? value
+            return value is MichelinePrim { Prim: PrimType.True or PrimType.False } prim
+                ? SortKey.Bool(prim.Prim == PrimType.True)
                 : throw FormatException(value);
-        }
-
-        internal override int Compare(IMicheline x, IMicheline y)
-        {
-            return (((MichelinePrim)x).Prim == PrimType.True).CompareTo(((MichelinePrim)y).Prim == PrimType.True);
         }
     }
 }

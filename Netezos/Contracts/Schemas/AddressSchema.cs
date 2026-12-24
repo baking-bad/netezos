@@ -172,22 +172,13 @@ namespace Netezos.Contracts
             return new MichelineBytes(res);
         }
 
-        internal override IMicheline Normalize(IMicheline value)
+        internal override SortKey GetSortKey(IMicheline value)
         {
-            if (Optimize(value) is not MichelineBytes { Value.Length: >= 22 } micheBytes)
+            var bytes = Expect<MichelineBytes>(Optimize(value)).Value;
+            if (bytes.Length < 22)
                 throw FormatException(value);
 
-            // an address without an entrypoint points to %default
-            return micheBytes.Value.Length == 22
-                ? new MichelineBytes([.. micheBytes.Value, .. DefaultEntrypoint])
-                : micheBytes;
+            return SortKey.Bytes(bytes.Length == 22 ? [.. bytes, .. "default"u8] : bytes);
         }
-
-        internal override int Compare(IMicheline x, IMicheline y)
-        {
-            return CompareBytes(x, y);
-        }
-
-        static readonly byte[] DefaultEntrypoint = Utf8.Parse("default");
     }
 }

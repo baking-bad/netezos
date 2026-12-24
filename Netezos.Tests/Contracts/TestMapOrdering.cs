@@ -59,10 +59,10 @@ namespace Netezos.Tests.Contracts
         [Fact]
         public void TestAddressKeysSortedByBinaryForm()
         {
-            var tz1 = new Key(ECKind.Ed25519).Address;
-            var tz2 = new Key(ECKind.Secp256k1).Address;
-            var tz3 = new Key(ECKind.NistP256).Address;
-            var tz4 = Base58.Convert(Enumerable.Repeat((byte)0xff, 20).ToArray(), Prefixes.tz4);
+            var tz1 = Base58.Convert(Enumerable.Repeat((byte)0xff, 20).ToArray(), Prefixes.tz1);
+            var tz2 = Base58.Convert(new byte[20], Prefixes.tz2);
+            var tz3 = Base58.Convert(Enumerable.Repeat((byte)0xff, 20).ToArray(), Prefixes.tz3);
+            var tz4 = Base58.Convert(new byte[20], Prefixes.tz4);
             var tz5 = Base58.Convert(Enumerable.Repeat((byte)0xff, 20).ToArray(), Prefixes.tz5);
             var sr1 = Base58.Convert(new byte[20], Prefixes.sr1);
 
@@ -83,15 +83,46 @@ namespace Netezos.Tests.Contracts
         [Fact]
         public void TestKeyHashKeysSortedByCurve()
         {
-            var tz1 = new Key(ECKind.Ed25519).PubKey.Address;
-            var tz2 = new Key(ECKind.Secp256k1).PubKey.Address;
-            var tz3 = new Key(ECKind.NistP256).PubKey.Address;
+            var tz1 = Base58.Convert(Enumerable.Repeat((byte)0xff, 20).ToArray(), Prefixes.tz1);
+            var tz2 = Base58.Convert(new byte[20], Prefixes.tz2);
+            var tz3 = Base58.Convert(Enumerable.Repeat((byte)0xff, 20).ToArray(), Prefixes.tz3);
             var tz4 = Base58.Convert(new byte[20], Prefixes.tz4);
-            var tz5 = Base58.Convert(new byte[20], Prefixes.tz5);
+            var tz5 = Base58.Convert(Enumerable.Repeat((byte)0xff, 20).ToArray(), Prefixes.tz5);
 
             var set = Map("""{"prim":"set","args":[{"prim":"key_hash"}]}""", new[] { tz5, tz3, tz1, tz4, tz2 });
 
             Assert.Equal([tz1, tz2, tz3, tz4, tz5], ((MichelineArray)set).Select(x => ((MichelineString)x).Value));
+        }
+
+        [Fact]
+        public void TestKeysSortedByCurveThenByRawCoordinates()
+        {
+            var seed = Enumerable.Repeat((byte)1, 32).ToArray();
+            var edpk = Key.FromBytes(seed, ECKind.Ed25519).PubKey.GetBase58();
+            var sppk = Key.FromBytes(seed, ECKind.Secp256k1).PubKey.GetBase58();
+            var blpk = Key.FromBytes(seed, ECKind.Bls12381).PubKey.GetBase58();
+
+            // the node compares P256 keys by their raw (x, y) coordinates: the x of p2pk679... is below the x of p2pk65e...,
+            // although its compressed form (03...) is above (02...)
+            const string p2pkLow = "p2pk679ugJxctwCVSBiUYKKAtt2jKqRRmvShmZJoojbG9vHPyFrL8p5";
+            const string p2pkHigh = "p2pk65eKgeeCq1mQPeYvHNQGbgfne5siiuij6KXBYaXmsbaG5dG1MfL";
+
+            var set = Map("""{"prim":"set","args":[{"prim":"key"}]}""", new[] { blpk, p2pkHigh, sppk, p2pkLow, edpk });
+
+            Assert.Equal([edpk, sppk, p2pkLow, p2pkHigh, blpk], ((MichelineArray)set).Select(x => ((MichelineString)x).Value));
+        }
+
+        [Theory]
+        [InlineData("key_hash", "")]
+        [InlineData("key_hash", "ab")]
+        [InlineData("key_hash", "1111")]
+        [InlineData("address", "")]
+        [InlineData("signature", "ab")]
+        [InlineData("key", "ab")]
+        [InlineData("chain_id", "")]
+        public void TestMalformedKeyThrowsFormatException(string prim, string key)
+        {
+            Assert.Throws<FormatException>(() => Map($$"""{"prim":"set","args":[{"prim":"{{prim}}"}]}""", new[] { key }));
         }
 
         [Fact]

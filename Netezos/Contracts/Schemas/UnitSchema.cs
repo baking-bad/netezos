@@ -32,16 +32,11 @@ namespace Netezos.Contracts
             return new MichelinePrim { Prim = PrimType.Unit };
         }
 
-        internal override IMicheline Normalize(IMicheline value)
+        internal override SortKey GetSortKey(IMicheline value)
         {
             return value is MichelinePrim { Prim: PrimType.Unit }
-                ? value
+                ? SortKey.Unit
                 : throw FormatException(value);
-        }
-
-        internal override int Compare(IMicheline x, IMicheline y)
-        {
-            return 0;
         }
     }
 }
