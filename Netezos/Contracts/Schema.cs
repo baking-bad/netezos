@@ -165,6 +165,55 @@ namespace Netezos.Contracts
             throw new NotImplementedException();
         }
 
+        /// <summary>
+        /// Returns the key by which the node orders values of this type in sets and maps.
+        /// </summary>
+        internal virtual SortKey GetSortKey(IMicheline value)
+        {
+            throw new InvalidOperationException($"Values of type {Prim} are not comparable");
+        }
+
+        private protected T Expect<T>(IMicheline value) where T : IMicheline
+        {
+            return value is T res ? res : throw FormatException(value);
+        }
+
+        /// <summary>
+        /// Sorts <paramref name="items"/> in place by their <paramref name="keys"/> the way the node orders them.
+        /// Throws <see cref="FormatException"/> if a key is invalid or occurs more than once.
+        /// </summary>
+        private protected MichelineArray Sort(MichelineArray items, IReadOnlyList<IMicheline> keys, Schema keySchema)
+        {
+            if (keys.Count != items.Count)
+                throw new ArgumentException("Keys and items must have the same length", nameof(keys));
+
+            var entries = new (SortKey Order, IMicheline Key, IMicheline Item)[items.Count];
+            for (int i = 0; i < entries.Length; i++)
+            {
+                try
+                {
+                    entries[i] = (keySchema.GetSortKey(keys[i]), keys[i], items[i]);
+                }
+                catch (Exception ex) when (ex is not (System.FormatException or InvalidOperationException))
+                {
+                    // malformed input surfaces from the decoders as all sorts of exceptions
+                    throw MapFailedException($"invalid key {keySchema.Humanize(keys[i])}: {ex.Message}");
+                }
+            }
+
+            Array.Sort(entries, static (x, y) => x.Order.CompareTo(y.Order));
+
+            for (int i = 0; i < entries.Length; i++)
+            {
+                if (i > 0 && entries[i - 1].Order.CompareTo(entries[i].Order) == 0)
+                    throw MapFailedException($"duplicate key {keySchema.Humanize(entries[i].Key)}");
+
+                items[i] = entries[i].Item;
+            }
+
+            return items;
+        }
+
         protected virtual List<IMicheline>? GetArgs()
         {
             return null;

@@ -220,70 +220,51 @@ namespace Netezos.Contracts
 
         protected override IMicheline MapValue(object? value)
         {
-            switch (value)
+            IEnumerable<(object? Key, object? Value)> pairs = value switch
             {
-                case IEnumerable e:
-                    var arr1 = new MichelineArray();
-                    foreach (var item in e)
-                    {
-                        var type = item.GetType();
-                        var keyProp = type.GetProperty("Key") ?? type.GetProperty("key")
-                            ?? throw MapFailedException("missed 'key' property");
-                        var valueProp = type.GetProperty("Value") ?? type.GetProperty("value")
-                            ?? throw MapFailedException("missed 'value' property");
+                IEnumerable e => e.Cast<object?>().Select(GetKeyValue),
+                JsonElement { ValueKind: JsonValueKind.Object } json => json.EnumerateObject().Select(x => ((object?)x.Name, (object?)x.Value)),
+                JsonElement { ValueKind: JsonValueKind.Array } json => json.EnumerateArray().Select(GetJsonKeyValue),
+                _ => throw MapFailedException("invalid value")
+            };
 
-                        arr1.Add(new MichelinePrim
-                        {
-                            Prim = PrimType.Elt,
-                            Args =
-                            [
-                                Key.MapObject(keyProp.GetValue(item), true),
-                                Value.MapObject(valueProp.GetValue(item), true)
-                            ]
-                        });
-                    }
-                    return arr1;
+            var keys = new List<IMicheline>();
+            var elts = new MichelineArray();
 
-                case JsonElement json when json.ValueKind == JsonValueKind.Object:
-                    var arr2 = new MichelineArray();
-                    foreach (var item in json.EnumerateObject())
-                    {
-                        arr2.Add(new MichelinePrim
-                        {
-                            Prim = PrimType.Elt,
-                            Args =
-                            [
-                                Key.MapObject(item.Name, true),
-                                Value.MapObject(item.Value, true)
-                            ]
-                        });
-                    }
-                    return arr2;
-
-                case JsonElement json when json.ValueKind == JsonValueKind.Array:
-                    var arr3 = new MichelineArray();
-                    foreach (var item in json.EnumerateArray())
-                    {
-                        if (!item.TryGetProperty("key", out var key) && !item.TryGetProperty("Key", out key))
-                            throw MapFailedException("missed 'key' property");
-                        if (!item.TryGetProperty("value", out var val) && !item.TryGetProperty("Value", out val))
-                            throw MapFailedException("missed 'value' property");
-
-                        arr3.Add(new MichelinePrim
-                        {
-                            Prim = PrimType.Elt,
-                            Args =
-                            [
-                                Key.MapObject(key, true),
-                                Value.MapObject(val, true)
-                            ]
-                        });
-                    }
-                    return arr3;
-
-                default:
-                    throw MapFailedException("invalid value");
+            foreach (var (key, val) in pairs)
+            {
+                var micheKey = Key.MapObject(key, true);
+                keys.Add(micheKey);
+                elts.Add(new MichelinePrim
+                {
+                    Prim = PrimType.Elt,
+                    Args = [micheKey, Value.MapObject(val, true)]
+                });
             }
+
+            return Sort(elts, keys, Key);
+        }
+
+        (object? Key, object? Value) GetKeyValue(object? item)
+        {
+            var type = item?.GetType()
+                ?? throw MapFailedException("invalid item");
+            var keyProp = type.GetProperty("Key") ?? type.GetProperty("key")
+                ?? throw MapFailedException("missed 'key' property");
+            var valueProp = type.GetProperty("Value") ?? type.GetProperty("value")
+                ?? throw MapFailedException("missed 'value' property");
+
+            return (keyProp.GetValue(item), valueProp.GetValue(item));
+        }
+
+        (object? Key, object? Value) GetJsonKeyValue(JsonElement item)
+        {
+            if (!item.TryGetProperty("key", out var key) && !item.TryGetProperty("Key", out key))
+                throw MapFailedException("missed 'key' property");
+            if (!item.TryGetProperty("value", out var val) && !item.TryGetProperty("Value", out val))
+                throw MapFailedException("missed 'value' property");
+
+            return (key, val);
         }
 
         public override IMicheline Optimize(IMicheline value)

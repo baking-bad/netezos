@@ -270,5 +270,15 @@ namespace Netezos.Contracts
 
             return value;
         }
+
+        internal override SortKey GetSortKey(IMicheline value)
+        {
+            return value switch
+            {
+                MichelinePrim { Prim: PrimType.Left, Args.Count: 1 } left => SortKey.Left(Left.GetSortKey(left.Args[0])),
+                MichelinePrim { Prim: PrimType.Right, Args.Count: 1 } right => SortKey.Right(Right.GetSortKey(right.Args[0])),
+                _ => throw FormatException(value)
+            };
+        }
     }
 }

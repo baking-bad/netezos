@@ -78,23 +78,18 @@ namespace Netezos.Contracts
 
         protected override IMicheline MapValue(object? value)
         {
-            switch (value)
+            var items = value switch
             {
-                case IEnumerable e:
-                    var arr1 = new MichelineArray();
-                    foreach (var item in e)
-                        arr1.Add(Item.MapObject(item, true));
-                    return arr1;
+                IEnumerable e => e.Cast<object?>(),
+                JsonElement { ValueKind: JsonValueKind.Array } json => json.EnumerateArray().Cast<object?>(),
+                _ => throw MapFailedException("invalid value")
+            };
 
-                case JsonElement json when json.ValueKind == JsonValueKind.Array:
-                    var arr2 = new MichelineArray();
-                    foreach (var item in json.EnumerateArray())
-                        arr2.Add(Item.MapObject(item, true));
-                    return arr2;
+            var res = new MichelineArray();
+            foreach (var item in items)
+                res.Add(Item.MapObject(item, true));
 
-                default:
-                    throw MapFailedException("invalid value");
-            }
+            return Sort(res, res, Item);
         }
 
         public override IMicheline Optimize(IMicheline value)

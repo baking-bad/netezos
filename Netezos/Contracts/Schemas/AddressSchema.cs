@@ -171,5 +171,14 @@ namespace Netezos.Contracts
 
             return new MichelineBytes(res);
         }
+
+        internal override SortKey GetSortKey(IMicheline value)
+        {
+            var bytes = Expect<MichelineBytes>(Optimize(value)).Value;
+            if (bytes.Length < 22)
+                throw FormatException(value);
+
+            return SortKey.Bytes(bytes.Length == 22 ? [.. bytes, .. "default"u8] : bytes);
+        }
     }
 }

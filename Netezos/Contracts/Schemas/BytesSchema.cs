@@ -38,5 +38,10 @@ namespace Netezos.Contracts
                     throw MapFailedException("invalid value");
             }
         }
+
+        internal override SortKey GetSortKey(IMicheline value)
+        {
+            return SortKey.Bytes(Expect<MichelineBytes>(Optimize(value)).Value);
+        }
     }
 }

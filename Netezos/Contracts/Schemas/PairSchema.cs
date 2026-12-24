@@ -338,6 +338,14 @@ namespace Netezos.Contracts
             }
             return value;
         }
+
+        internal override SortKey GetSortKey(IMicheline value)
+        {
+            if (Uncomb(value) is not MichelinePrim { Prim: PrimType.Pair, Args.Count: 2 } pair)
+                throw FormatException(value);
+
+            return SortKey.Pair(Left.GetSortKey(pair.Args[0]), Right.GetSortKey(pair.Args[1]));
+        }
     }
 
     public enum PairKind
